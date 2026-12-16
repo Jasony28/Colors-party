@@ -68,6 +68,8 @@ details[open] summary .big::after{content:"–"}
 summary .who{font-weight:600;font-size:18px;overflow-wrap:anywhere}
 .ideas{padding:0 20px 20px;display:grid;gap:10px;margin:0}
 .ideas dt{font-weight:700}.ideas dd{margin:0}
+#vidBox{margin:0}video{display:block;width:min(100%,260px);margin:0 auto;border:2px solid var(--ink);border-radius:12px;aspect-ratio:9/16}
+a.btn{display:grid;place-items:center;text-decoration:none;color:inherit}
 .actions{display:grid;gap:10px;margin-top:18px}
 textarea{width:100%;height:170px;border:2px solid var(--ink);border-radius:12px;padding:12px;font:inherit}
 
@@ -103,7 +105,14 @@ dialog{border:0;padding:0;margin:0;width:100vw;height:100dvh;max-width:none;max-
     <p class="hint">Touche une couleur pour voir des idées d'apéro et de tenue.</p>
     <div class="results" id="results"></div>
     <div class="actions">
-      <button class="btn main" id="share">Envoyer au groupe</button>
+      <button class="btn main" id="share">Envoyer la liste au groupe</button>
+      <button class="btn" id="mkVid">Créer la vidéo du tirage</button>
+      <p id="vidMsg" role="status" hidden></p>
+      <div class="actions" id="vidBox" hidden>
+        <video id="vid" controls playsinline muted loop></video>
+        <button class="btn main" id="vidShare">Envoyer la vidéo</button>
+        <a class="btn" id="vidDl" download="colors-party.mp4">Télécharger la vidéo</a>
+      </div>
       <button class="btn" id="redo">Refaire tout le tirage</button>
       <p id="shareMsg" role="status"></p>
       <textarea id="shareText" readonly hidden aria-label="Texte à copier"></textarea>
@@ -158,6 +167,7 @@ dialog{border:0;padding:0;margin:0;width:100vw;height:100dvh;max-width:none;max-
   </div>
 </dialog>
 
+<script src="video.js"></script>
 <script>
 const BASE=[
 ["Rouge","#e0202b","tomates cerises, chorizo, fraises, poivrons rouges","pull, robe ou chemise rouge, rouge à lèvres, casquette"],
@@ -203,8 +213,30 @@ function addField(v=""){
   $("fields").append(i);return i}
 function resetForm(){editing=null;$("fields").replaceChildren();addField();$("pAdd").textContent="Ajouter à la liste";msg("pMsg")}
 
+/* Vidéo : elle est effacée dès que le tirage change. */
+let vidRun=0,vidKey="",vidUrl="",vidFile=null;
+const vidItems=()=>S.guests.filter(g=>S.draw[g.id]).map(g=>({who:label(g),name:S.draw[g.id].name,hex:S.draw[g.id].hex}));
+function clearVideo(){vidRun++;vidFile=null;$("vid").removeAttribute("src");$("vid").load();if(vidUrl)URL.revokeObjectURL(vidUrl);vidUrl="";
+  $("vidBox").hidden=true;$("mkVid").hidden=false;$("mkVid").disabled=false;msg("vidMsg")}
+$("mkVid").onclick=async()=>{
+  clearVideo();const run=vidRun,items=vidItems();
+  const wheel=[...new Set(S.colors.map(find).filter(Boolean).map(c=>c.hex).concat(items.map(i=>i.hex)))];
+  $("mkVid").disabled=true;msg("vidMsg","Vidéo en préparation, garde l'appli ouverte.");
+  try{
+    const f=await makeVideo(items,wheel,p=>{if(run===vidRun)msg("vidMsg","Vidéo en préparation : "+Math.round(p*100)+" %. Garde l'appli ouverte.")},()=>run!==vidRun);
+    if(!f||run!==vidRun)return;
+    vidFile=f;vidUrl=URL.createObjectURL(f);$("vid").src=vidUrl;$("vidDl").href=vidUrl;
+    $("vidShare").hidden=!(navigator.canShare&&navigator.canShare({files:[f]}));
+    $("vidBox").hidden=false;$("mkVid").hidden=true;msg("vidMsg","La vidéo est prête.");$("vid").play().catch(()=>{});
+  }catch(e){if(run!==vidRun)return;$("mkVid").disabled=false;
+    msg("vidMsg",e.message==="unsupported"?"Ce navigateur ne sait pas créer de vidéo. Mets-le à jour, ou ouvre l'appli dans Chrome ou Safari.":"La vidéo n'a pas pu être créée. Réessaie.")}};
+$("vidShare").onclick=async()=>{
+  try{await navigator.share({files:[vidFile]})}
+  catch(e){if(e.name!=="AbortError")msg("vidMsg","L'envoi direct n'a pas marché. Télécharge la vidéo, puis ajoute-la dans Messenger.")}};
+
 function render(){
   save();
+  const vk=JSON.stringify(vidItems());if(vk!==vidKey){vidKey=vk;clearVideo()}
   const cs=S.colors.map(find).filter(Boolean);
   $("heroWheel").style.background=pie(cs);
   $("people").replaceChildren(...S.guests.map(g=>{

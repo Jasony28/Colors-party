@@ -1,5 +1,5 @@
-const CACHE = "colors-party-v1";
-const FILES = ["./", "manifest.webmanifest", "icon-192.png", "icon-512.png", "fonts/unbounded.woff2", "fonts/onest.woff2"];
+const CACHE = "colors-party-v2";
+const FILES = ["./", "manifest.webmanifest", "icon-192.png", "icon-512.png", "video.js", "mp4-muxer.js", "fonts/unbounded.woff2", "fonts/onest.woff2"];
 self.addEventListener("install", e => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))); });
 self.addEventListener("activate", e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith("colors-party") && k !== CACHE).map(k => caches.delete(k))))));
 // Réseau d'abord (pour avoir la dernière version), cache si hors ligne.
